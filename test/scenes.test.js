@@ -2,92 +2,119 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { DEVICE_BLUEPRINTS } from '../src/devices/index.js';
-import { MOTION_DETECTED_TRIGGER, motionSensor } from '../src/devices/motionSensor.js';
-import { SCENE_ACTIONS } from '../src/scenes.js';
-import { normalizeConfig } from '../src/config.js';
+import {
+  CONNECTION_CHANGED_TRIGGER,
+  DIGITAL_CHANGED_TRIGGER,
+  SCENE_ACTIONS,
+  fireConnectionTrigger,
+  fireSignalTrigger,
+} from '../src/scenes.js';
 
 const manifest = JSON.parse(
   await readFile(new URL('../gladys-assistant-integration.json', import.meta.url), 'utf8'),
 );
-const config = normalizeConfig();
-
-const declarationOf = (list, key) => manifest[list].find((entry) => entry.key === key);
 const keysOf = (list) => (list ?? []).map((entry) => entry.key);
-const deviceIdOf = (gladys, key) =>
-  DEVICE_BLUEPRINTS.find((bp) => bp.key === key).deviceExternalId(gladys);
 
-// Let the async interval callback run to completion.
-const flush = () => new Promise((resolve) => setImmediate(resolve));
+const fakeClient = () => ({
+  sent: [],
+  sendDigital(join, value) {
+    this.sent.push(['digital', join, value]);
+  },
+  sendAnalog(join, value) {
+    this.sent.push(['analog', join, value]);
+  },
+  sendSerial(join, text) {
+    this.sent.push(['serial', join, text]);
+  },
+  async pulse(join) {
+    this.sent.push(['pulse', join]);
+  },
+});
 
-test('the motion sensor fires one motion_detected event per detection, none on the clear', async (t) => {
-  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+test('a real change of a digital join fires digital_changed', async () => {
   const gladys = createFakeGladys();
-  const stopPush = motionSensor.startPush(gladys, config);
-  try {
-    t.mock.timers.tick(60_000);
-    await flush();
-    assert.equal(gladys.fake.sceneEvents.length, 1, 'one detection, one event');
-    assert.equal(gladys.fake.sceneEvents[0].key, MOTION_DETECTED_TRIGGER);
-    assert.equal(gladys.fake.states.at(-1).state, 1, 'the state is still published');
+  assert.equal(
+    await fireSignalTrigger(gladys, { kind: 'digital', join: 4, value: true, previous: false }),
+    true,
+  );
+  assert.deepEqual(gladys.fake.sceneEvents, [
+    { key: DIGITAL_CHANGED_TRIGGER, data: { join: 4, state: 'on' } },
+  ]);
+});
 
-    t.mock.timers.tick(10_000);
-    await flush();
-    assert.equal(gladys.fake.states.at(-1).state, 0, 'the detection is cleared');
-    assert.equal(gladys.fake.sceneEvents.length, 1, 'the clear fires no event');
-  } finally {
-    stopPush();
+test('initial values, repeats and analog/serial signals fire nothing', async () => {
+  const gladys = createFakeGladys();
+  for (const signal of [
+    { kind: 'digital', join: 4, value: true, previous: undefined },
+    { kind: 'digital', join: 4, value: true, previous: true },
+    { kind: 'analog', join: 4, value: 5, previous: 4 },
+    { kind: 'serial', join: 4, value: 'a', previous: 'b' },
+  ]) {
+    assert.equal(await fireSignalTrigger(gladys, signal), false);
+  }
+  assert.equal(gladys.fake.sceneEvents.length, 0);
+});
+
+test('connection_changed carries the new state', async () => {
+  const gladys = createFakeGladys();
+  await fireConnectionTrigger(gladys, false);
+  assert.deepEqual(gladys.fake.sceneEvents, [
+    { key: CONNECTION_CHANGED_TRIGGER, data: { state: 'disconnected' } },
+  ]);
+});
+
+test('trigger data only carries keys the manifest declares', async () => {
+  const gladys = createFakeGladys();
+  await fireSignalTrigger(gladys, { kind: 'digital', join: 1, value: true, previous: false });
+  await fireConnectionTrigger(gladys, true);
+  for (const { key, data } of gladys.fake.sceneEvents) {
+    const trigger = manifest.scene_triggers.find((t) => t.key === key);
+    const declared = [...keysOf(trigger.fields), ...keysOf(trigger.variables)];
+    for (const [k, v] of Object.entries(data)) {
+      assert.ok(declared.includes(k), `data.${k} is not declared`);
+      assert.notEqual(typeof v, 'object');
+    }
   }
 });
 
-test('motion_detected data only carries keys the trigger declares', async (t) => {
-  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+test('the scene actions drive the processor and return their outputs', async () => {
   const gladys = createFakeGladys();
-  const stopPush = motionSensor.startPush(gladys, config);
-  try {
-    t.mock.timers.tick(60_000);
-    await flush();
-  } finally {
-    stopPush();
-  }
-  const [{ data }] = gladys.fake.sceneEvents;
-  const trigger = declarationOf('scene_triggers', MOTION_DETECTED_TRIGGER);
-  // The core keeps the `fields` keys (filters) and the `variables` keys
-  // (exposed to the scene): any other key would be silently dropped.
-  const declared = [...keysOf(trigger.fields), ...keysOf(trigger.variables)];
-  for (const [key, value] of Object.entries(data)) {
-    assert.ok(declared.includes(key), `data.${key} is not declared, the core would drop it`);
-    assert.ok(value === null || typeof value !== 'object', `data.${key} must be a primitive`);
-  }
-  // A `"source": "devices"` filter stores a device external_id.
-  assert.equal(data.device, deviceIdOf(gladys, 'motion-sensor'));
-  const targets = trigger.fields.find((field) => field.key === 'target').options;
-  assert.ok(
-    targets.some((option) => option.value === data.target),
-    `data.target "${data.target}" must be one of the filter options`,
+  const client = fakeClient();
+  const run = (key, fields) => SCENE_ACTIONS[key](gladys, { fields, client });
+  assert.deepEqual(await run('press_button', { join: 9 }), { sent: true });
+  await run('set_digital', { join: 2, state: 'on' });
+  await run('set_digital', { join: 2, state: 'off' });
+  await run('set_analog', { join: 3, value: 1000 });
+  await run('send_text', { join: 4, text: 'hello' });
+  assert.deepEqual(client.sent, [
+    ['pulse', 9],
+    ['digital', 2, true],
+    ['digital', 2, false],
+    ['analog', 3, 1000],
+    ['serial', 4, 'hello'],
+  ]);
+});
+
+test('invalid fields make the action fail', async () => {
+  const gladys = createFakeGladys();
+  const client = fakeClient();
+  await assert.rejects(
+    SCENE_ACTIONS.press_button(gladys, { fields: { join: 0 }, client }),
+    /Invalid join/,
+  );
+  await assert.rejects(
+    SCENE_ACTIONS.set_analog(gladys, { fields: { join: 1, value: 'x' }, client }),
+    /Invalid value/,
   );
 });
 
-test('identify_device signals the chosen device and returns the declared outputs', async () => {
+test('every action output is declared in the manifest', async () => {
   const gladys = createFakeGladys();
-  const outputs = await SCENE_ACTIONS.identify_device(gladys, {
-    fields: { device: deviceIdOf(gladys, 'light') },
-    config,
-  });
-  assert.deepEqual(outputs, { signalled: true });
-  const declared = keysOf(declarationOf('scene_actions', 'identify_device').outputs);
-  for (const key of Object.keys(outputs)) {
-    assert.ok(declared.includes(key), `output "${key}" is not declared, the core would drop it`);
+  for (const action of manifest.scene_actions) {
+    const out = await SCENE_ACTIONS[action.key](gladys, {
+      fields: { join: 1, state: 'on', value: 1, text: 't' },
+      client: fakeClient(),
+    });
+    assert.deepEqual(Object.keys(out), keysOf(action.outputs));
   }
-});
-
-test('identify_device reports a device that cannot signal itself through its output', async () => {
-  // Not a failure: a scene action is never a condition, the scene author
-  // gates the following actions on the output instead.
-  const gladys = createFakeGladys();
-  const outputs = await SCENE_ACTIONS.identify_device(gladys, {
-    fields: { device: deviceIdOf(gladys, 'weather-station') },
-    config,
-  });
-  assert.deepEqual(outputs, { signalled: false });
 });

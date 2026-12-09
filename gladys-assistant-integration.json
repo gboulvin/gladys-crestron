@@ -3,174 +3,567 @@
   "type": "device",
   "name": "Crestron",
   "description": {
-    "en": "Systèmes Crestron (installateurs)",
-    "fr": "Intégration Crestron pour Gladys Assistant.",
-    "de": "Crestron-Integration für Gladys Assistant.",
-    "es": "Integración de Crestron para Gladys Assistant."
+    "en": "Control Crestron systems over your local network",
+    "fr": "Pilotez vos systèmes Crestron depuis le réseau local",
+    "de": "Crestron-Systeme über Ihr lokales Netzwerk steuern",
+    "es": "Controle sus sistemas Crestron desde la red local"
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/gboulvin/gladys-crestron:1.0.0",
   "gladys_version": ">=5.1.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-crestron/main/cover.png",
   "categories": ["lighting", "protocols"],
-  "transports": ["local", "cloud"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
-      "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+      "label": {
+        "en": "Getting started",
+        "fr": "Pour commencer",
+        "de": "Erste Schritte",
+        "es": "Primeros pasos"
       },
-      "links": [
-        {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
-        }
-      ]
+      "description": {
+        "en": "The Crestron program must expose an XSIG symbol through a TCP/IP server. Enter its address, then map the joins of your program to Gladys devices, as \"Name:join\", separated by commas.",
+        "fr": "Le programme Crestron doit exposer un symbole XSIG via un serveur TCP/IP. Indiquez son adresse, puis associez les joins de votre programme à des appareils Gladys, au format « Nom:join », séparés par des virgules.",
+        "de": "Das Crestron-Programm muss ein XSIG-Symbol über einen TCP/IP-Server bereitstellen. Geben Sie die Adresse an und ordnen Sie die Joins Ihres Programms Gladys-Geräten zu, im Format „Name:Join“, durch Kommas getrennt.",
+        "es": "El programa Crestron debe exponer un símbolo XSIG mediante un servidor TCP/IP. Indique su dirección y asocie los joins de su programa a dispositivos de Gladys, con el formato «Nombre:join», separados por comas."
+      }
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "host",
+      "type": "string",
+      "label": {
+        "en": "Processor address",
+        "fr": "Adresse du processeur",
+        "de": "Adresse des Prozessors",
+        "es": "Dirección del procesador"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
-    },
-    {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
       "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+        "en": "IP address or hostname of the Crestron control processor.",
+        "fr": "Adresse IP ou nom d'hôte du processeur de contrôle Crestron.",
+        "de": "IP-Adresse oder Hostname des Crestron-Steuerprozessors.",
+        "es": "Dirección IP o nombre de host del procesador de control Crestron."
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "placeholder": {
+        "en": "e.g. 192.168.1.50",
+        "fr": "ex. 192.168.1.50",
+        "de": "z. B. 192.168.1.50",
+        "es": "p. ej. 192.168.1.50"
+      },
+      "required": true
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
-    },
-    {
-      "key": "poll_frequency",
+      "key": "port",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "TCP port",
+        "fr": "Port TCP",
+        "de": "TCP-Port",
+        "es": "Puerto TCP"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Port of the TCP/IP server symbol in the Crestron program.",
+        "fr": "Port du symbole serveur TCP/IP du programme Crestron.",
+        "de": "Port des TCP/IP-Server-Symbols im Crestron-Programm.",
+        "es": "Puerto del símbolo servidor TCP/IP del programa Crestron."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": 50001,
+      "min": 1,
+      "max": 65535
+    },
+    {
+      "key": "lights",
+      "type": "string",
+      "label": {
+        "en": "Lights",
+        "fr": "Lampes",
+        "de": "Lichter",
+        "es": "Luces"
+      },
+      "description": {
+        "en": "\"Name:onOffJoin\" or \"Name:onOffJoin:levelJoin\" (digital join, then analog join for dimming).",
+        "fr": "« Nom:joinMarcheArrêt » ou « Nom:joinMarcheArrêt:joinNiveau » (join numérique, puis join analogique pour la variation).",
+        "de": "„Name:EinAusJoin“ oder „Name:EinAusJoin:HelligkeitsJoin“ (digitaler Join, dann analoger Join zum Dimmen).",
+        "es": "«Nombre:joinEncendido» o «Nombre:joinEncendido:joinNivel» (join digital y, para regular, join analógico)."
+      },
+      "placeholder": {
+        "en": "e.g. Living room:11:1, Kitchen:12",
+        "fr": "ex. Salon:11:1, Cuisine:12",
+        "de": "z. B. Wohnzimmer:11:1, Küche:12",
+        "es": "p. ej. Salón:11:1, Cocina:12"
+      },
+      "required": false
+    },
+    {
+      "key": "switches",
+      "type": "string",
+      "label": {
+        "en": "Switches",
+        "fr": "Interrupteurs",
+        "de": "Schalter",
+        "es": "Interruptores"
+      },
+      "description": {
+        "en": "\"Name:join\": digital join of a relay or a toggle.",
+        "fr": "« Nom:join » : join numérique d'un relais ou d'une bascule.",
+        "de": "„Name:Join“: digitaler Join eines Relais oder Umschalters.",
+        "es": "«Nombre:join»: join digital de un relé o un interruptor."
+      },
+      "placeholder": {
+        "en": "e.g. Pump:21",
+        "fr": "ex. Pompe:21",
+        "de": "z. B. Pumpe:21",
+        "es": "p. ej. Bomba:21"
+      },
+      "required": false
+    },
+    {
+      "key": "sensors",
+      "type": "string",
+      "label": {
+        "en": "Binary sensors",
+        "fr": "Capteurs binaires",
+        "de": "Binäre Sensoren",
+        "es": "Sensores binarios"
+      },
+      "description": {
+        "en": "\"Name:join\": digital join the program sets (contact, presence...). Read-only.",
+        "fr": "« Nom:join » : join numérique piloté par le programme (contact, présence...). Lecture seule.",
+        "de": "„Name:Join“: vom Programm gesetzter digitaler Join (Kontakt, Anwesenheit ...). Nur lesen.",
+        "es": "«Nombre:join»: join digital que fija el programa (contacto, presencia...). Solo lectura."
+      },
+      "placeholder": {
+        "en": "e.g. Front door:31",
+        "fr": "ex. Porte d'entrée:31",
+        "de": "z. B. Haustür:31",
+        "es": "p. ej. Puerta:31"
+      },
+      "required": false
+    },
+    {
+      "key": "shades",
+      "type": "string",
+      "label": {
+        "en": "Shades",
+        "fr": "Stores",
+        "de": "Rollläden",
+        "es": "Persianas"
+      },
+      "description": {
+        "en": "\"Name:join\": analog join of the position (0 to 100 %).",
+        "fr": "« Nom:join » : join analogique de la position (0 à 100 %).",
+        "de": "„Name:Join“: analoger Join der Position (0 bis 100 %).",
+        "es": "«Nombre:join»: join analógico de la posición (0 a 100 %)."
+      },
+      "placeholder": {
+        "en": "e.g. Bedroom shade:5",
+        "fr": "ex. Store chambre:5",
+        "de": "z. B. Rollladen Schlafzimmer:5",
+        "es": "p. ej. Persiana dormitorio:5"
+      },
+      "required": false
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 15
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "digital_changed",
+      "label": {
+        "en": "Digital join changed",
+        "fr": "Join numérique modifié",
+        "de": "Digitaler Join geändert",
+        "es": "Join digital modificado"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A digital signal of the Crestron program switched on or off.",
+        "fr": "Un signal numérique du programme Crestron est passé à on ou à off.",
+        "de": "Ein digitales Signal des Crestron-Programms wurde ein- oder ausgeschaltet.",
+        "es": "Una señal digital del programa Crestron se activó o desactivó."
       },
       "fields": [
         {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "key": "join",
+          "type": "number",
+          "label": {
+            "en": "Join number",
+            "fr": "Numéro de join",
+            "de": "Join-Nummer",
+            "es": "Número de join"
+          },
+          "min": 1,
+          "max": 1024
         },
         {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "key": "state",
+          "type": "select",
+          "label": {
+            "en": "State",
+            "fr": "État",
+            "de": "Zustand",
+            "es": "Estado"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "on",
+              "label": {
+                "en": "On",
+                "fr": "Actif",
+                "de": "Ein",
+                "es": "Activo"
+              }
+            },
+            {
+              "value": "off",
+              "label": {
+                "en": "Off",
+                "fr": "Inactif",
+                "de": "Aus",
+                "es": "Inactivo"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "join",
+          "type": "number",
+          "label": {
+            "en": "Join number",
+            "fr": "Numéro de join",
+            "de": "Join-Nummer",
+            "es": "Número de join"
+          }
+        },
+        {
+          "key": "state",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "State",
+            "fr": "État",
+            "de": "Zustand",
+            "es": "Estado"
+          }
+        }
+      ]
+    },
+    {
+      "key": "connection_changed",
+      "label": {
+        "en": "Processor connection changed",
+        "fr": "Connexion au processeur modifiée",
+        "de": "Prozessorverbindung geändert",
+        "es": "Conexión con el procesador modificada"
+      },
+      "description": {
+        "en": "The link with the Crestron processor was established or lost.",
+        "fr": "La liaison avec le processeur Crestron a été établie ou perdue.",
+        "de": "Die Verbindung zum Crestron-Prozessor wurde hergestellt oder ging verloren.",
+        "es": "Se estableció o se perdió la conexión con el procesador Crestron."
+      },
+      "fields": [
+        {
+          "key": "state",
+          "type": "select",
+          "label": {
+            "en": "State",
+            "fr": "État",
+            "de": "Zustand",
+            "es": "Estado"
+          },
+          "options": [
+            {
+              "value": "connected",
+              "label": {
+                "en": "Connected",
+                "fr": "Connecté",
+                "de": "Verbunden",
+                "es": "Conectado"
+              }
+            },
+            {
+              "value": "disconnected",
+              "label": {
+                "en": "Disconnected",
+                "fr": "Déconnecté",
+                "de": "Getrennt",
+                "es": "Desconectado"
+              }
+            }
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "key": "state",
+          "type": "string",
+          "label": {
+            "en": "State",
+            "fr": "État",
+            "de": "Zustand",
+            "es": "Estado"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
+      "key": "press_button",
+      "label": {
+        "en": "Press a Crestron button",
+        "fr": "Appuyer sur un bouton Crestron",
+        "de": "Crestron-Taste drücken",
+        "es": "Pulsar un botón Crestron"
+      },
       "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+        "en": "Pulse a digital join, like a touch panel button.",
+        "fr": "Impulsion sur un join numérique, comme un bouton de panneau tactile.",
+        "de": "Impuls auf einen digitalen Join, wie eine Touchpanel-Taste.",
+        "es": "Pulso en un join digital, como un botón de panel táctil."
       },
       "timeout_seconds": 15,
       "fields": [
         {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "key": "join",
+          "type": "number",
+          "label": {
+            "en": "Join number",
+            "fr": "Numéro de join",
+            "de": "Join-Nummer",
+            "es": "Número de join"
+          },
+          "min": 1,
+          "max": 1024,
           "required": true
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
+          "key": "sent",
           "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "label": {
+            "en": "Command sent",
+            "fr": "Commande envoyée",
+            "de": "Befehl gesendet",
+            "es": "Comando enviado"
+          }
+        }
+      ]
+    },
+    {
+      "key": "set_digital",
+      "label": {
+        "en": "Set a digital join",
+        "fr": "Régler un join numérique",
+        "de": "Digitalen Join setzen",
+        "es": "Fijar un join digital"
+      },
+      "description": {
+        "en": "Hold a digital join on or off.",
+        "fr": "Maintient un join numérique actif ou inactif.",
+        "de": "Hält einen digitalen Join ein- oder ausgeschaltet.",
+        "es": "Mantiene un join digital activo o inactivo."
+      },
+      "timeout_seconds": 15,
+      "fields": [
+        {
+          "key": "join",
+          "type": "number",
+          "label": {
+            "en": "Join number",
+            "fr": "Numéro de join",
+            "de": "Join-Nummer",
+            "es": "Número de join"
+          },
+          "min": 1,
+          "max": 1024,
+          "required": true
+        },
+        {
+          "key": "state",
+          "type": "select",
+          "required": true,
+          "label": {
+            "en": "State",
+            "fr": "État",
+            "de": "Zustand",
+            "es": "Estado"
+          },
+          "options": [
+            {
+              "value": "on",
+              "label": {
+                "en": "On",
+                "fr": "Actif",
+                "de": "Ein",
+                "es": "Activo"
+              }
+            },
+            {
+              "value": "off",
+              "label": {
+                "en": "Off",
+                "fr": "Inactif",
+                "de": "Aus",
+                "es": "Inactivo"
+              }
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "key": "sent",
+          "type": "boolean",
+          "label": {
+            "en": "Command sent",
+            "fr": "Commande envoyée",
+            "de": "Befehl gesendet",
+            "es": "Comando enviado"
+          }
+        }
+      ]
+    },
+    {
+      "key": "set_analog",
+      "label": {
+        "en": "Set an analog join",
+        "fr": "Régler un join analogique",
+        "de": "Analogen Join setzen",
+        "es": "Fijar un join analógico"
+      },
+      "description": {
+        "en": "Send a value from 0 to 65535 to an analog join.",
+        "fr": "Envoie une valeur de 0 à 65535 à un join analogique.",
+        "de": "Sendet einen Wert von 0 bis 65535 an einen analogen Join.",
+        "es": "Envía un valor de 0 a 65535 a un join analógico."
+      },
+      "timeout_seconds": 15,
+      "fields": [
+        {
+          "key": "join",
+          "type": "number",
+          "label": {
+            "en": "Join number",
+            "fr": "Numéro de join",
+            "de": "Join-Nummer",
+            "es": "Número de join"
+          },
+          "min": 1,
+          "max": 1024,
+          "required": true
+        },
+        {
+          "key": "value",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Value",
+            "fr": "Valeur",
+            "de": "Wert",
+            "es": "Valor"
+          },
+          "min": 0,
+          "max": 65535
+        }
+      ],
+      "outputs": [
+        {
+          "key": "sent",
+          "type": "boolean",
+          "label": {
+            "en": "Command sent",
+            "fr": "Commande envoyée",
+            "de": "Befehl gesendet",
+            "es": "Comando enviado"
+          }
+        }
+      ]
+    },
+    {
+      "key": "send_text",
+      "label": {
+        "en": "Send a text to a serial join",
+        "fr": "Envoyer un texte à un join série",
+        "de": "Text an seriellen Join senden",
+        "es": "Enviar un texto a un join serie"
+      },
+      "description": {
+        "en": "Send a text to a serial join of the program.",
+        "fr": "Envoie un texte à un join série du programme.",
+        "de": "Sendet einen Text an einen seriellen Join des Programms.",
+        "es": "Envía un texto a un join serie del programa."
+      },
+      "timeout_seconds": 15,
+      "fields": [
+        {
+          "key": "join",
+          "type": "number",
+          "label": {
+            "en": "Join number",
+            "fr": "Numéro de join",
+            "de": "Join-Nummer",
+            "es": "Número de join"
+          },
+          "min": 1,
+          "max": 1024,
+          "required": true
+        },
+        {
+          "key": "text",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Text",
+            "fr": "Texte",
+            "de": "Text",
+            "es": "Texto"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "key": "sent",
+          "type": "boolean",
+          "label": {
+            "en": "Command sent",
+            "fr": "Commande envoyée",
+            "de": "Befehl gesendet",
+            "es": "Comando enviado"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
+      "key": "processor_status",
+      "label": {
+        "en": "Crestron processor",
+        "fr": "Processeur Crestron",
+        "de": "Crestron-Prozessor",
+        "es": "Procesador Crestron"
+      },
       "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+        "en": "Connection state, address and device count, with a reconnect button.",
+        "fr": "État de la connexion, adresse et nombre d'appareils, avec un bouton de reconnexion.",
+        "de": "Verbindungsstatus, Adresse und Geräteanzahl mit Taste zum Neuverbinden.",
+        "es": "Estado de la conexión, dirección y número de dispositivos, con botón de reconexión."
       },
       "icon": "activity",
       "action_timeout_seconds": 15

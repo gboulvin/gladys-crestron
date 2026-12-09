@@ -1,45 +1,81 @@
 // -----------------------------------------------------------------------------
-// Integration configuration.
-//
-// The configuration is filled in by the user in Gladys, from the `config_schema`
-// declared in `gladys-assistant-integration.json`. The SDK fetches it for you
-// (`gladys.getConfig()`) and notifies you of every change through
-// `gladys.onConfigUpdated()`.
-//
-// This module only provides defaults and normalizes the received object, so the
-// rest of the code never has to deal with `undefined`.
+// Integration configuration, filled in by the user from the `config_schema` of
+// the manifest. This module gives defaults and parses the join lists, so the
+// rest of the code never deals with `undefined` or raw strings.
 // -----------------------------------------------------------------------------
 
-// Defaults: they MUST stay consistent with the `default` values declared in the
-// `config_schema` of the manifest.
+import { MAX_JOIN } from './xsig.js';
+
+// MUST stay consistent with the `default` values of the manifest.
 export const DEFAULT_CONFIG = {
-  latitude: 48.8566, // Paris
-  longitude: 2.3522,
-  unit: 'celsius', // 'celsius' | 'fahrenheit'
-  // Seconds between two reads of the polled sensors. Gladys polls at most once
-  // a minute: slower intervals are applied by skipping polls (see
-  // createPoller in src/devices/index.js).
-  poll_frequency: 300,
-  // Reserved key (NOT in config_schema): because the manifest declares both
-  // 'local' and 'cloud' in its `transports` field, Gladys shows a standard
-  // "Prefer the local connection" toggle and sends the user's choice here.
-  // Read-only for the integration; defaults to true.
-  GLADYS_PREFER_LOCAL: true,
+  host: '',
+  port: 50001,
+};
+
+// How the four device lists of the config map to a device kind.
+export const LIST_KEYS = {
+  light: 'lights',
+  switch: 'switches',
+  sensor: 'sensors',
+  shade: 'shades',
 };
 
 /**
- * Merge the user config with the defaults.
+ * Parse a list such as "Living room:11:1, Kitchen:12" into
+ * `[{ name, digital, analog }]`. Each entry is `name:join[:join]`; what the
+ * joins mean depends on the kind:
+ *   - light  : digital join (on/off) then optional analog join (level);
+ *   - switch / sensor : one digital join;
+ *   - shade  : one analog join (position, 0-100 %).
+ * Invalid entries are reported in `errors` instead of failing the whole list.
+ */
+export function parseDeviceList(kind, raw) {
+  const devices = [];
+  const errors = [];
+  for (const entry of String(raw ?? '')
+    .split(/[,;\n]/)
+    .map((item) => item.trim())
+    .filter(Boolean)) {
+    const parts = entry.split(':').map((part) => part.trim());
+    const name = parts[0];
+    const joins = parts.slice(1).map(Number);
+    const maxJoins = kind === 'light' ? 2 : 1;
+    const valid =
+      name &&
+      joins.length >= 1 &&
+      joins.length <= maxJoins &&
+      joins.every((j) => Number.isInteger(j) && j >= 1 && j <= MAX_JOIN);
+    if (!valid) {
+      errors.push(entry);
+      continue;
+    }
+    devices.push(
+      kind === 'shade'
+        ? { kind, name, analog: joins[0] }
+        : { kind, name, digital: joins[0], analog: joins[1] },
+    );
+  }
+  return { devices, errors };
+}
+
+/**
+ * Merge the user config with the defaults and parse the device lists into
+ * `config.devices`. `config.errors` lists the entries that were ignored.
  * @param {Record<string, unknown>} raw config returned by the SDK
  */
 export function normalizeConfig(raw = {}) {
+  const port = Number(raw.port ?? DEFAULT_CONFIG.port);
+  const devices = [];
+  const errors = [];
+  for (const [kind, key] of Object.entries(LIST_KEYS)) {
+    const parsed = parseDeviceList(kind, raw[key]);
+    devices.push(...parsed.devices);
+    errors.push(...parsed.errors);
+  }
   return {
-    ...DEFAULT_CONFIG,
-    ...raw,
-    // Force the types: config may arrive as strings from a form.
-    latitude: Number(raw.latitude ?? DEFAULT_CONFIG.latitude),
-    longitude: Number(raw.longitude ?? DEFAULT_CONFIG.longitude),
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
-    // The preference is a boolean; anything but an explicit false means true.
-    GLADYS_PREFER_LOCAL: raw.GLADYS_PREFER_LOCAL !== false,
+    host: String(raw.host ?? DEFAULT_CONFIG.host).trim(),
+    port: Number.isInteger(port) && port > 0 && port < 65536 ? port : DEFAULT_CONFIG.port,
+    devices,
+    errors,
   };
 }
